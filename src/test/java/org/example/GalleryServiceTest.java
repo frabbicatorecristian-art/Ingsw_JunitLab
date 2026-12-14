@@ -379,5 +379,6 @@ class GalleryServiceTest {
         assertFalse(galleryService.login("alice", "Password123"));
     }
 
+    
 
 }
