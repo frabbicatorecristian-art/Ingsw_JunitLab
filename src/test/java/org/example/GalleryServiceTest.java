@@ -277,5 +277,107 @@ class GalleryServiceTest {
         assertTrue(galleryService.getImages("alice").isEmpty());
     }
 
+    //Provo con una registrazione duplicata
+    @Test
+    void RegistrazioneDuplicata(){
+        IllegalStateException exception= assertThrows(IllegalStateException.class, () -> galleryService.register("alice", "password123"));
+        assertEquals("That username is already registered", exception.getMessage());
+    }
+
+    //test che fallisce, testo diverso dal messaggio atteso
+    //@Test
+    //void RisultatoAttesoDiversoRegistrazione(){
+     //   IllegalStateException exception= assertThrows(IllegalStateException.class, () -> galleryService.register("alice", "password123"));
+       // assertEquals("That username is already registeredo", exception.getMessage());
+    //}
+
+    //Provo con una registrazione per testare il case-sensitive
+    @Test
+    void RegistrazioneMaiuscoloMinuscolo(){
+        IllegalStateException exception= assertThrows(IllegalStateException.class, ()-> galleryService.register("AlIcE", "password123"));
+        assertEquals("That username is already registered", exception.getMessage());
+    }
+
+    //Registro Bob con la stessa password di alice e vedo se riesco ad accedere con la stessa password
+    @Test
+    void DueUtentiStessaPassword(){
+        galleryService.register("Bob", "password123");
+        assertTrue(galleryService.login("Bob", "password123"));
+        assertTrue(galleryService.login("Alice", "password123"));
+    }
+
+    //Login con account nullo
+    //1. Username nullo
+    @Test
+    void LoginUsernameNullo(){
+        assertFalse(galleryService.login(null, "password123"));
+    }
+
+    //2. Password nulla
+    @Test
+    void LoginPasswordNullo(){
+        assertFalse(galleryService.login("Alice", null));
+    }
+
+    //Cerco di fare il login su un account inesistente
+    @Test
+    void LoginAccountInesistente(){
+        assertFalse(galleryService.login("Marco", "Patata123"));
+    }
+
+    //faccio il login per testare gli spazi
+    @Test
+    void LoginConSpazi(){
+        assertTrue(galleryService.login("   Alice   ", "password123"));
+    }
+
+    //faccio il login per testate il case-sensitive
+    @Test
+    void LoginCaseSensitive(){
+        assertTrue(galleryService.login("ALICE", "password123"));
+    }
+
+    //Registrazione con nome stringa vuota
+    @Test
+    void RegistrazioneStringaVuotaNome(){
+        IllegalArgumentException exception= assertThrows(IllegalArgumentException.class, ()->galleryService.register("", "Suca"));
+        assertEquals("Username must contain at least 3 characters", exception.getMessage());
+    }
+
+    //Mi registro con passoword vuota
+    @Test
+    void RegistrazioneStringaVuotaPassword(){
+        IllegalArgumentException exception= assertThrows(IllegalArgumentException.class, ()->galleryService.register("CRI", ""));
+        assertEquals("Password must contain at least 6 characters", exception.getMessage());
+    }
+
+    //Mi registro con una password di 6 carattere, il minimo
+    @Test
+    void valorePasswordAlLimite(){
+        galleryService.register("bob", "123456");
+        assertTrue(galleryService.login("Bob", "123456"));
+    }
+
+    //Mi registro con una password sotto il limite di 1
+    @Test
+    void valorePasswordsottoLimite(){
+        IllegalArgumentException io= assertThrows(IllegalArgumentException.class, () -> galleryService.register("bob", "12345"));
+        assertFalse(galleryService.login("  Bob  ", "12345"));
+        assertEquals("Password must contain at least 6 characters", io.getMessage());
+    }
+
+    //Mi registro con un un username di 2 caratteri, 1 sotto il limite
+    @Test
+    void UsernameSottoIlLimite(){
+        IllegalArgumentException io= assertThrows(IllegalArgumentException.class, ()-> galleryService.register("UB", "1234")); //qui ho messo una password volutamente sotto il limite, perchè essa dovrebbe generare un eccezione, ma prima ancora di venir eseguita viene catturata l'eccezione del'username che è sotto il limite, quindi non viene eseguita la validazione della password
+        assertEquals("Username must contain at least 3 characters", io.getMessage());
+    }
+
+    //Provo a fare il login con password sbagliate
+    @Test
+    void LoginPasswordSbagliata(){
+        assertFalse(galleryService.login("alice", "Password123"));
+    }
+
 
 }
