@@ -285,11 +285,11 @@ class GalleryServiceTest {
     }
 
     //test che fallisce, testo diverso dal messaggio atteso
-    //@Test
-    //void RisultatoAttesoDiversoRegistrazione(){
-     //   IllegalStateException exception= assertThrows(IllegalStateException.class, () -> galleryService.register("alice", "password123"));
-       // assertEquals("That username is already registeredo", exception.getMessage());
-    //}
+    @Test
+    void RisultatoAttesoDiversoRegistrazione(){
+        IllegalStateException exception= assertThrows(IllegalStateException.class, () -> galleryService.register("alice", "password123"));
+        assertEquals("That username is already registeredo", exception.getMessage());
+    }
 
     //Provo con una registrazione per testare il case-sensitive
     @Test
@@ -379,6 +379,148 @@ class GalleryServiceTest {
         assertFalse(galleryService.login("alice", "Password123"));
     }
 
-    
+
+    //TEST SULLE IMMAGINI
+    //test su galleria vuota
+    @Test
+    void immaginiSuListaVuota(){
+        assertEquals(0, galleryService.getImages("Alice").size());
+    }
+
+    //test su galleria, provo ad inserire un immagine, galleria non modificabile
+    @Test
+    void galleriaNonModificabile(){
+        GalleryImage nuova= new GalleryImage("Nudino", "/nudino.jpg", Set.of("naked"));
+        galleryService.addImage("alice", "Nudino", "/nudino.jpg", Set.of("naked"));
+        assertThrows(UnsupportedOperationException.class, ()-> galleryService.getImages("alice").add(nuova));
+        assertEquals(1, galleryService.getImages("alice").size());
+    }
+
+    //Test per verificare che la lista contenga effettivamente tutte le immagini dell'utente
+
+    @Test
+    void listaContieneTutteLeImmagini(){
+        GalleryImage immagine=galleryService.addImage("alice", "Piedi", "/piedi.jpg", Set.of("feet"));
+        GalleryImage immagine2=galleryService.addImage("alice", "Nudino", "/nudino.jpg", Set.of("naked"));
+        assertEquals(2, galleryService.getImages("alice").size());
+        assertTrue(galleryService.getImages("alice").contains(immagine));
+        assertTrue(galleryService.getImages("alice").contains(immagine2));
+    }
+
+    //verifico coas restituisce ad un account non registrato
+    @Test
+    void listaImmaginiAccountInesistente(){
+        IllegalArgumentException io= assertThrows(IllegalArgumentException.class, ()-> galleryService.getImages("Luca"));
+        assertEquals("No gallery exists for that username", io.getMessage());
+    }
+
+    //test per account null o vuoto
+    @Test
+    void listaImmaginiAccountNulloOVuoto() {
+        IllegalArgumentException io = assertThrows(IllegalArgumentException.class, () -> galleryService.getImages(null));
+        assertEquals("Username cannot be blank", io.getMessage());
+        IllegalArgumentException io2 = assertThrows(IllegalArgumentException.class, () -> galleryService.getImages("   "));
+        assertEquals("Username cannot be blank", io2.getMessage());
+    }
+
+    //test per verificare che le due eventuali liste di due utenti siano divers
+    @Test
+    void listeDiverseUtentiDiversi(){
+        galleryService.register("Bob", "password123");
+        GalleryImage g1= galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("animali"));
+        GalleryImage g2= galleryService.addImage("Bob", "cane", "/cane.jpg", Set.of("animali"));
+        assertFalse(galleryService.getImages("alice").contains(g2));
+        assertFalse(galleryService.getImages("bob").contains(g1));
+        assertTrue(galleryService.getImages("alice").contains(g1));
+        assertTrue(galleryService.getImages("bob").contains(g2));
+    }
+
+    //FINDBYTAG
+    //test tag nullo o vuoto
+    @Test
+    void tagNulloOVuoto(){
+        IllegalArgumentException io= assertThrows(IllegalArgumentException.class, ()-> galleryService.findByTag("alice", null));
+        assertEquals("Tag cannot be blank", io.getMessage());
+        IllegalArgumentException io2= assertThrows(IllegalArgumentException.class, ()-> galleryService.findByTag("alice", "   "));
+        assertEquals("Tag cannot be blank", io2.getMessage());
+    }
+
+    //tag su un account inesistente
+    @Test
+    void tagAccountInesistente(){
+        IllegalArgumentException io= assertThrows(IllegalArgumentException.class, ()->galleryService.findByTag("Luca", "animali"));
+        assertEquals("No gallery exists for that username", io.getMessage());
+        assertFalse(galleryService.login("Luca", "password123"));
+    }
+
+    //testo il case sensitive del tag
+    @Test
+    void tagCaseSensitive() {
+        GalleryImage prova = galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("animali"));
+        List<GalleryImage> g2= galleryService.findByTag("alice", "ANIMALI");
+        assertTrue(g2.contains(prova));
+    }
+
+    //Test per verificare che il tag sia memorizzato in minuscolo
+    @Test
+    void memorizzatoCorrettamenteMinuscolo(){
+        GalleryImage p= galleryService.addImage("alice", "dog", "/dog.jpg", Set.of("ANIMALI"));
+        assertEquals(Set.of("animali"), p.getTags());
+    }
+
+    //test per gli spazi, trim
+    @Test
+    void verficaTrimTag(){
+        GalleryImage gg= galleryService.addImage("alice", "goku", "/wallper/goku.jpg", Set.of("wallpers"));
+        List<GalleryImage> gg2= galleryService.findByTag("alice", "   WALLPERS  ");
+        assertEquals(List.of(gg), gg2);
+        assertTrue(gg2.contains(gg));
+    }
+
+    //test due immagini con tag diversi, verifico che me ne restituisce effettivamente solo quella cercata
+    @Test
+    void dueImmaginiTagDiversi(){
+        GalleryImage g1=galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("animali"));
+        GalleryImage g2= galleryService.addImage("alice", "cane", "/cane.jpg", Set.of("animali2"));
+        assertEquals(2, galleryService.getImages("alice").size()); //la galleria deve comunque contenere due immagini
+        List<GalleryImage> g=galleryService.findByTag("alice", "animali2");
+        assertTrue(g.contains(g2));
+        assertFalse(g.contains(g1));
+        assertEquals(1, g.size());
+    }
+
+    //test due immagini con tag uguali ma case-insensitive, verifico che mi restituisce tutte e due
+    @Test
+    void dueImmaginiTagUgualiCaseInsensitive(){
+        GalleryImage g1=galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("animali"));
+        GalleryImage g2= galleryService.addImage("alice", "cane", "/cane.jpg", Set.of("ANIMALI"));
+        assertNotEquals(g1, g2); //le due immagini devono comunque essere diverse
+        List<GalleryImage> g= galleryService.findByTag("alice", "animali");
+        assertEquals(List.of(g1, g2), g); //mi dovrebbe restituire tutte e due perchè il tag diventa uguale dopo il trim ed il lowercase
+        assertTrue(g.contains(g1));
+        assertTrue(g.contains(g2));
+    }
+
+    //test case sensitive
+    @Test
+    void salvataMaiuscoloNonTrovataMinuscolo(){
+        GalleryImage g1=galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("ANIMALI"));
+        List<GalleryImage> g= galleryService.findByTag("alice", "animali");
+        assertTrue(g.contains(g1));
+    }
+
+    //test, stessa immagine alice e bob
+    @Test
+    void stessaImmagineAccoutnDivers(){
+        galleryService.register("bob", "password123");
+        GalleryImage a1=galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("animali", "furry"));
+        GalleryImage a2=galleryService.addImage("bob", "gatto", "/gatto.jpg", Set.of("animali", "furry"));
+        List<GalleryImage> g1= galleryService.findByTag("alice", "furry");
+        List<GalleryImage> g2= galleryService.findByTag("Bob", "furry");
+        assertEquals(List.of(a1), g1);
+        assertEquals(List.of(a2), g2);
+        assertNotEquals(a1, a2);
+    }
+
 
 }
