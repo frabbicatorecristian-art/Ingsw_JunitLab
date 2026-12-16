@@ -523,4 +523,215 @@ class GalleryServiceTest {
     }
 
 
+    //test per verificare che modfica un'immagine
+    @Test
+    void modificaImmagine(){
+        GalleryImage g1=galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("animali"));
+        UUID ID= g1.getId();
+        Boolean io= galleryService.editImage("alice",ID, "gattoNuovo", Set.of("animali2"));
+        assertTrue(io);
+    }
+    //TEST editImage
+    @Test
+    void testImageIDNull(){
+        IllegalArgumentException io= assertThrows(IllegalArgumentException.class, ()-> galleryService.editImage("alice", null, "Nuovo", Set.of("Novita")));
+        assertEquals("Image id cannot be null", io.getMessage());
+
+    }
+    //Verifica che il vecchio tag non esista più
+    @Test
+    void vecchioTagSostituito(){
+        GalleryImage g1=galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("animali"));
+        UUID ID= g1.getId();
+        Boolean io= galleryService.editImage("alice",ID, "gattoNuovo", Set.of("animali2"));
+        assertTrue(io);
+        List<GalleryImage> g2= galleryService.findByTag("Alice", "animali");
+        List<GalleryImage> g3= galleryService.findByTag("Alice", "animali2");
+        assertEquals(List.of(g1), g3);
+        assertFalse(g2.contains(g1));
+    }
+
+    //test ID inesistente
+    @Test
+    void testIDInesistente(){
+        UUID id = UUID.randomUUID();
+        Boolean b= galleryService.editImage("alice", id, "mela", Set.of("frutta"));
+        assertFalse(b);
+    }
+
+    //Non modifica l'immagine di altro account
+    @Test
+    void modificaQuellaGiusta(){
+        GalleryImage g1= galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("animali"));
+        GalleryImage g2= galleryService.addImage("bob", "gatto", "/gatto.jpg", Set.of("animali"));
+
+    }
+
+    //test tag nullo, vuoto
+    @Test
+    void tagNulloOVuotoEdit(){
+        GalleryImage g1= galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("animali"));
+        NullPointerException g2= assertThrows(NullPointerException.class, ()->galleryService.editImage("alice", g1.getId(), "gattoNuovo", null));
+        assertEquals("Tags cannot be blank", g2.getMessage());
+    }
+
+    //titolo nullo, modifica non valida
+    @Test
+    void titoloNulloNienteModifica(){
+        GalleryImage g1= galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("animali"));
+        IllegalArgumentException g2= assertThrows(IllegalArgumentException.class, ()->galleryService.editImage("alice", g1.getId(), "", Set.of("animali2")));
+        assertEquals("Title cannot be blank", g2.getMessage());
+        assertEquals("gatto", g1.getTitle());
+        assertNotEquals(Set.of("animali2"), g1.getTags());
+    }
+
+    //test per verificare che un altro utente non modifichi la foto di un altro
+    @Test
+    void modificaSoloIlSuo(){
+        GalleryImage g1= galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("animali"));
+        galleryService.register("bob", "password123");
+        GalleryImage g2= galleryService.addImage("bob", "cane", "/cane.jpg", Set.of("animali"));
+        Boolean b1= galleryService.editImage("Bob", g2.getId(), "gattoNuovo", Set.of("animali3"));
+        assertTrue(b1); //bob ha modificato la sua
+        assertEquals("gattoNuovo", g2.getTitle());
+        assertEquals("gatto", g1.getTitle());
+    }
+
+    // il codice aggiorna anche le immagini di altri utenti con lo stesso percorso
+    @Test
+    void editImageUpdatesAllImagesWithSamePath() {
+        galleryService.register("bob", "password123");
+        GalleryImage g1 = galleryService.addImage("alice", "gatto", "/gatto.jpg", Set.of("animali"));
+        GalleryImage g2 = galleryService.addImage("bob", "cane", "/gatto.jpg", Set.of("animali"));
+        boolean risultato = galleryService.editImage("alice", g1.getId(), "gatto nuovo", Set.of("nuovo"));
+        assertTrue(risultato);
+        assertEquals("gatto nuovo", g1.getTitle());
+        assertEquals("gatto nuovo", g2.getTitle());   // anche Bob è cambiato
+        assertEquals(Set.of("nuovo"), g2.getTags());
+    }
+
+    //SETFAVOURITE
+    //immagine id non può essere nulla
+
+    @Test
+    void idNonNullo(){
+        IllegalArgumentException io= assertThrows(IllegalArgumentException.class, ()-> galleryService.setFavorite("alice", null, false));
+        assertEquals("Image id cannot be null", io.getMessage());
+    }
+
+    //galleria vuota, nessun favorito
+    @Test
+    void galleriaVuota(){
+        UUID id= UUID.randomUUID();
+        Boolean b= galleryService.setFavorite("alice", id, false);
+        assertFalse(b);
+        assertEquals(0, galleryService.getImages("alice").size());
+    }
+
+    //modifica effettivamente il valore
+    @Test
+    void modificaImmagineFavorito() {
+        GalleryImage g2 = galleryService.addImage("alice", "cane", "/gatto.jpg", Set.of("animali"));
+        assertFalse(g2.isFavorite());
+        boolean risultato = galleryService.setFavorite("alice", g2.getId(), true);
+        assertTrue(risultato);
+        assertFalse(g2.isFavorite());
+    }
+
+    //modifico l'immagine di alice e bob resta uguale
+    @Test
+    void favoriteAliceNotBob(){
+        galleryService.register("bob", "password123");
+        GalleryImage g1 = galleryService.addImage("alice", "cane", "/cane.jpg", Set.of("animali"));
+        GalleryImage g2 = galleryService.addImage("bob", "cane", "/cane.jpg", Set.of("animali"));
+        assertFalse(g1.isFavorite());
+        assertFalse(g2.isFavorite());
+        boolean risultato = galleryService.setFavorite("bob", g2.getId(), true);
+        assertTrue(risultato);
+        assertTrue(g2.isFavorite());
+        assertFalse(g1.isFavorite());
+    }
+
+    //SEARCHIMAGE
+    //sorted null
+    @Test
+    void testSortedNull(){
+        IllegalArgumentException io= assertThrows(IllegalArgumentException.class, ()-> galleryService.searchImages("alice", "goku", "anime", true, null));
+        assertEquals("Sort order cannot be null", io.getMessage());
+    }
+
+    //test di verifica effettiva
+    @Test
+    void funzionamentoEffettivoTest(){
+        GalleryImage g1= galleryService.addImage("alice", "Goku", "/eroe.jpg", Set.of("anime"));
+        GalleryImage g2= galleryService.addImage("alice", "GOKU bambino", "/eroe.jpg", Set.of("dragon ball", "combattimenti"));
+        GalleryImage g3 = galleryService.addImage("alice", "Naruto", "/naruto.jpg", Set.of("anime"));
+        galleryService.setFavorite("alice", g1.getId(), true);
+        galleryService.setFavorite("alice", g2.getId(), true);
+        galleryService.setFavorite("alice", g3.getId(), true);
+        List<GalleryImage> l1= galleryService.searchImages("alice", "goku", "anime", true, ImageSortOrder.TITLE_DESCENDING);
+        assertTrue(l1.contains(g1));
+        assertEquals(List.of(g1), l1);
+        assertFalse(l1.contains(g3));
+        assertFalse(l1.contains(g2));
+        assertEquals(1, l1.size());
+    }
+
+    //test, solo le favorite
+    @Test
+    void soloFavorite(){
+        GalleryImage g1= galleryService.addImage("alice", "Goku", "/eroe.jpg", Set.of("anime"));
+        GalleryImage g2= galleryService.addImage("alice", "GOKU bambino", "/eroe.jpg", Set.of("anime", "combattimenti"));
+        galleryService.setFavorite("alice", g1.getId(), true);
+        galleryService.setFavorite("alice", g2.getId(), false);
+        List<GalleryImage> l1= galleryService.searchImages("alice", "goku", "anime", true, ImageSortOrder.TITLE_DESCENDING);
+        assertFalse(l1.contains(g2));
+        assertEquals(List.of(g1), l1);
+    }
+
+    //test che verifica se ordina correttamente
+    @Test
+    void ordineCorretto(){
+        GalleryImage g1= galleryService.addImage("alice", "Goku", "/eroe.jpg", Set.of("anime"));
+        GalleryImage g2= galleryService.addImage("alice", "vegeta", "/eroe.jpg", Set.of("dragon ball", "combattimenti"));
+        GalleryImage g3 = galleryService.addImage("alice", "Naruto", "/naruto.jpg", Set.of("anime"));
+        galleryService.setFavorite("alice", g1.getId(), false);
+        galleryService.setFavorite("alice", g2.getId(), false);
+        galleryService.setFavorite("alice", g3.getId(), false);
+        List<GalleryImage> l1= galleryService.searchImages("alice", null, null, false, ImageSortOrder.TITLE_DESCENDING);
+        assertEquals(List.of(g2, g3, g1), l1);
+    }
+
+    //ricerca case sensitive
+    @Test
+    void ricercaCaseSensitive(){
+        GalleryImage g1= galleryService.addImage("alice", "GOKU", "/eroe.jpg", Set.of("ANIME"));
+        galleryService.setFavorite("alice", g1.getId(), true);
+        List<GalleryImage> l1= galleryService.searchImages("alice", "goku", "anime", true, ImageSortOrder.TITLE_DESCENDING);
+        assertEquals(List.of(g1), l1);
+    }
+
+    //cerca nel profilo giusto
+    @Test
+    void cercaNelProfiloGiysto(){
+        galleryService.register("BOB", "password123");
+        GalleryImage g1= galleryService.addImage("alice", "GOKU", "/eroe.jpg", Set.of("ANIME"));
+        GalleryImage g2= galleryService.addImage("bob", "GOKU", "/eroe.jpg", Set.of("ANIME"));
+        galleryService.setFavorite("alice", g1.getId(), true);
+        galleryService.setFavorite("bob", g2.getId(), true);
+        List<GalleryImage> l1= galleryService.searchImages("alice", "goku", "anime", true, ImageSortOrder.TITLE_DESCENDING);
+        assertFalse(l1.contains(g2));
+        assertEquals(List.of(g1), l1);
+    }
+
+    //Test duplicati
+    @Test
+    void immaginiDuplicate(){
+            GalleryImage g1= galleryService.addImage("alice", "GOKU", "/eroe.jpg", Set.of("ANIME"));
+            GalleryImage g2= galleryService.addImage("alice", "GOKU", "/eroe.jpg", Set.of("ANIME"));
+            galleryService.setFavorite("alice", g1.getId(), true);
+            galleryService.setFavorite("alice", g2.getId(), true);
+            List<GalleryImage> l1= galleryService.searchImages("alice", "goku", "anime", true, ImageSortOrder.TITLE_DESCENDING);
+            assertEquals(List.of(g1, g2), l1);
+    }
 }
